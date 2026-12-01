@@ -12,19 +12,22 @@ import (
 	"google.golang.org/api/iterator"
 )
 
-type OrderService struct {
-	db     *firestore.Client
-	mailer *Mailer
+type OrderNotificationPublisher interface {
+	PublishOrderNotification(ctx context.Context, orderID string) error
 }
 
-func NewOrderService(
-	db *firestore.Client,
-	mailer *Mailer,
-) *OrderService {
-	return &OrderService{
-		db:     db,
-		mailer: mailer,
-	}
+type OrderService struct {
+	db        *firestore.Client
+	mailer    *Mailer
+	publisher OrderNotificationPublisher
+}
+
+func NewOrderService(db *firestore.Client, mailer *Mailer) *OrderService {
+	return &OrderService{db: db, mailer: mailer}
+}
+
+func (s *OrderService) SetNotificationPublisher(publisher OrderNotificationPublisher) {
+	s.publisher = publisher
 }
 
 var shippingCosts = map[string]float64{
@@ -204,18 +207,12 @@ func (s *OrderService) Create(
 		return nil, err
 	}
 
-	if s.mailer != nil {
-		customerSent, companySent := s.mailer.SendOrderEmails(createdOrder)
-		update := map[string]interface{}{
-			"customerEmailSent": customerSent,
-			"companyEmailSent":  companySent,
-			"updatedAt":         time.Now().UTC(),
+	if s.publisher != nil {
+		if publishErr := s.publisher.PublishOrderNotification(ctx, createdOrder.ID); publishErr != nil {
+			// El pedido y el descuento de stock ya quedaron confirmados en Firestore.
+			// No se devuelve error al cliente para evitar que reintente y duplique el pedido.
+			logging.Error.Printf("No se pudo encolar la notificación del pedido %s (%s): %v", createdOrder.OrderNumber, createdOrder.ID, publishErr)
 		}
-		if _, updateErr := s.db.Collection("orders").Doc(createdOrder.ID).Set(ctx, update, firestore.MergeAll); updateErr != nil {
-			logging.Error.Printf("No se pudo actualizar el estado de los correos del pedido %s: %v", createdOrder.OrderNumber, updateErr)
-		}
-		createdOrder.CustomerEmailSent = customerSent
-		createdOrder.CompanyEmailSent = companySent
 	}
 	return &createdOrder, nil
 }
