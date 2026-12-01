@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { useCart } from '../cart';
-import { publicApi, publicUpload } from '../api/client';
+import { publicUpload } from '../api/client';
 import { formatPrice, getImageURL } from '../utils';
 import './Checkout.css';
 
@@ -127,7 +127,7 @@ export default function Checkout() {
     const [addressReference, setAddressReference] = useState('');
     const [latitude, setLatitude] = useState<number | null>(null);
     const [longitude, setLongitude] = useState<number | null>(null);
-    const [paymentMethod, setPaymentMethod] = useState<'yape' | 'mercadopago'>('yape');
+    const paymentMethod = 'yape' as const;
     const [pickupName, setPickupName] = useState('');
     const [pickupDNI, setPickupDNI] = useState('');
     const [paymentProof, setPaymentProof] = useState<File | null>(null);
@@ -163,11 +163,11 @@ export default function Checkout() {
             setError('Completa el departamento, provincia y distrito de envío.');
             return;
         }
-        if (paymentMethod === 'yape' && !paymentProof) {
+        if (!paymentProof) {
             setError('Debes adjuntar la imagen del comprobante de Yape.');
             return;
         }
-        if (paymentMethod === 'yape' && paymentProof && (!['image/jpeg', 'image/png', 'image/webp'].includes(paymentProof.type) || paymentProof.size > 5 * 1024 * 1024)) {
+        if (paymentProof && (!['image/jpeg', 'image/png', 'image/webp'].includes(paymentProof.type) || paymentProof.size > 5 * 1024 * 1024)) {
             setError('El comprobante debe ser JPG, PNG o WEBP y no superar 5 MB.');
             return;
         }
@@ -198,17 +198,12 @@ export default function Checkout() {
         };
 
         try {
-            let result: OrderResponse;
-            if (paymentMethod === 'yape') {
-                result = await publicUpload<OrderResponse>('/orders', { order: JSON.stringify(order) }, paymentProof as File);
-            } else {
-                result = await publicApi.post<OrderResponse>('/orders', order);
-            }
+            const result = await publicUpload<OrderResponse>(
+                '/orders',
+                { order: JSON.stringify(order) },
+                paymentProof as File,
+            );
             clearCart();
-            if (paymentMethod === 'mercadopago' && result.initPoint) {
-                window.location.assign(result.initPoint);
-                return;
-            }
             navigate(`/compra-confirmada/${result.orderNumber}`);
         } catch (err) {
             setError(err instanceof Error ? err.message : 'No se pudo registrar la compra.');
@@ -373,42 +368,50 @@ export default function Checkout() {
                         <h2>Pago</h2>
                         <label>
                             Método de pago
-                            <select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value as 'yape' | 'mercadopago')}>
+                            <select value={paymentMethod} disabled>
                                 <option value="yape">Yape (validación manual)</option>
-                                <option value="mercadopago">Mercado Pago</option>
                             </select>
                         </label>
-                        {paymentMethod === 'yape' ? <>
-                        <p>Escanea el QR de Yape y adjunta una imagen de la constancia. El pago será validado manualmente por RSIDENT.</p>
-                        <div className="checkout-payment__qr">
-                            <img
-                                src="/QR.png"
-                                alt="QR de pago RSIDENT"
-                                onError={(event) => {
-                                    event.currentTarget.style.display = 'none';
-                                    event.currentTarget.parentElement?.classList.add(
-                                        'checkout-payment__qr--missing',
-                                    );
-                                }}
-                            />
-                            <span>QR.png no configurado</span>
-                        </div>
 
-                        <label>
-                            Comprobante de pago
-                            <input
-                                type="file"
-                                accept="image/jpeg,image/png,image/webp"
-                                onChange={(event) =>
-                                    setPaymentProof(
-                                        event.target.files?.[0] ?? null,
-                                    )
-                                }
-                                required
-                            />
-                            <small>Formatos permitidos: JPG, PNG o WEBP. Máximo 5 MB.</small>
-                        </label>
-                        </> : <p>Al confirmar, se registrará el pedido y serás redirigido a Mercado Pago para completar el pago. La confirmación se validará desde el servidor.</p>}
+                        {paymentMethod === 'yape' && (
+                            <>
+                                <p>
+                                    Escanea el QR de Yape y adjunta una imagen de la constancia.
+                                    El pago será validado manualmente por RSIDENT.
+                                </p>
+
+                                <div className="checkout-payment__qr">
+                                    <img
+                                        src="/QR.png"
+                                        alt="QR de pago RSIDENT"
+                                        onError={(event) => {
+                                            event.currentTarget.style.display = 'none';
+                                            event.currentTarget.parentElement?.classList.add(
+                                                'checkout-payment__qr--missing',
+                                            );
+                                        }}
+                                    />
+                                    <span>QR.png no configurado</span>
+                                </div>
+
+                                <label>
+                                    Comprobante de pago
+                                    <input
+                                        type="file"
+                                        accept="image/jpeg,image/png,image/webp"
+                                        onChange={(event) =>
+                                            setPaymentProof(
+                                                event.target.files?.[0] ?? null,
+                                            )
+                                        }
+                                        required
+                                    />
+                                    <small>
+                                        Formatos permitidos: JPG, PNG o WEBP. Máximo 5 MB.
+                                    </small>
+                                </label>
+                            </>
+                        )}
                     </section>
 
                     {error && (
