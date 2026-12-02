@@ -18,7 +18,7 @@ jobs:
     name: Deploy to AWS QA
     runs-on: ubuntu-latest
     environment: qa
-    timeout-minutes: 20
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -29,7 +29,7 @@ jobs:
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: us-east-2
+          aws-region: ${{ vars.AWS_REGION }}
 
       - name: Verify AWS identity
         run: aws sts get-caller-identity
@@ -38,6 +38,28 @@ jobs:
         shell: bash
         env:
           INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          CORS_ALLOWED_ORIGINS: ${{ vars.CORS_ALLOWED_ORIGINS }}
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          GIN_MODE: ${{ vars.GIN_MODE }}
+          ORDER_NOTIFICATION_EMAIL: ${{ vars.ORDER_NOTIFICATION_EMAIL }}
+          PORT: ${{ vars.PORT }}
+          SES_FROM_EMAIL: ${{ vars.SES_FROM_EMAIL }}
+          SMTP_FROM: ${{ vars.SMTP_FROM }}
+          SMTP_HOST: ${{ vars.SMTP_HOST }}
+          SMTP_PORT: ${{ vars.SMTP_PORT }}
+          SMTP_USER: ${{ vars.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          SQS_ORDER_NOTIFICATIONS_URL: ${{ vars.SQS_ORDER_NOTIFICATIONS_URL }}
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_BACKEND_URL: ${{ vars.VITE_BACKEND_URL }}
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET }}
+
         run: |
           set -Eeuo pipefail
 
@@ -45,6 +67,58 @@ jobs:
             echo "EC2_INSTANCE_ID is not configured."
             exit 1
           fi
+
+          REQUIRED_VARS=(
+            AWS_REGION
+            CORS_ALLOWED_ORIGINS
+            FIREBASE_PROJECT_ID
+            GIN_MODE
+            ORDER_NOTIFICATION_EMAIL
+            PORT
+            SES_FROM_EMAIL
+            SMTP_FROM
+            SMTP_HOST
+            SMTP_PORT
+            SMTP_USER
+            SQS_ORDER_NOTIFICATIONS_URL
+            VITE_API_URL
+            VITE_BACKEND_URL
+            VITE_FIREBASE_API_KEY
+            VITE_FIREBASE_APP_ID
+            VITE_FIREBASE_AUTH_DOMAIN
+            VITE_FIREBASE_MESSAGING_SENDER_ID
+            VITE_FIREBASE_PROJECT_ID
+            VITE_FIREBASE_STORAGE_BUCKET
+          )
+
+          for name in "${REQUIRED_VARS[@]}"; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "Missing GitHub Environment variable: $name"
+              exit 1
+            fi
+          done
+
+          if [[ -z "${SMTP_PASSWORD:-}" ]]; then
+            echo "Missing GitHub Environment secret: SMTP_PASSWORD"
+            exit 1
+          fi
+
+          ENV_NAMES=(
+            AWS_REGION CORS_ALLOWED_ORIGINS FIREBASE_PROJECT_ID
+            GIN_MODE ORDER_NOTIFICATION_EMAIL PORT SES_FROM_EMAIL
+            SMTP_FROM SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASSWORD
+            SQS_ORDER_NOTIFICATIONS_URL
+            VITE_API_URL VITE_BACKEND_URL VITE_FIREBASE_API_KEY
+            VITE_FIREBASE_APP_ID VITE_FIREBASE_AUTH_DOMAIN
+            VITE_FIREBASE_MESSAGING_SENDER_ID VITE_FIREBASE_PROJECT_ID
+            VITE_FIREBASE_STORAGE_BUCKET
+          )
+
+          ENV_JSON=$(jq -n '[]')
+          for name in "${ENV_NAMES[@]}"; do
+            ENV_JSON=$(jq --arg name "$name" --arg value "${!name}" \
+              '. + [{name: $name, value: $value}]' <<< "$ENV_JSON")
+          done
 
           COMMANDS=$(cat <<'SCRIPT'
           set -Eeuo pipefail
@@ -57,28 +131,28 @@ jobs:
 
           cd "$APP_DIR"
 
-          echo "Building and starting QA containers..."
-          docker compose \
-            --env-file "$APP_DIR/.env" \
-            -f docker-compose.qa.yml \
-            up -d --build --remove-orphans
+          echo "Preparing deployment environment..."
+          ENV_FILE=$(mktemp)
+          trap 'rm -f "$ENV_FILE"' EXIT
+          chmod 600 "$ENV_FILE"
 
-          echo "Checking frontend..."
-          for attempt in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8081/ >/dev/null; then
-              echo "QA frontend is responding."
-              exit 0
-            fi
-            sleep 5
-          done
-
-          echo "QA frontend health check failed."
-          docker compose -f docker-compose.qa.yml ps
-          exit 1
           SCRIPT
           )
 
-          PARAMETERS=$(jq -nc --arg command "$COMMANDS" \
+          REMOTE_SCRIPT=$(jq -n \
+            --arg script "$COMMANDS" \
+            --argjson env "$ENV_JSON" \
+            '$script + "\n" + ($env | map("export " + .name + "=" + (.value | @sh)) | join("\n")) + "\n" +
+            "docker compose --env-file /dev/stdin -f docker-compose.qa.yml up -d --build --remove-orphans\n" +
+            "echo \"Checking frontend...\"\n" +
+            "for attempt in $(seq 1 30); do\n" +
+            "  if curl -fsS http://127.0.0.1:8081/ >/dev/null; then echo \"QA frontend is responding.\"; exit 0; fi\n" +
+            "  sleep 5\n" +
+            "done\n" +
+            "docker compose -f docker-compose.qa.yml ps\n" +
+            "exit 1"')
+
+          PARAMETERS=$(jq -nc --arg command "$REMOTE_SCRIPT" \
             '{commands: [$command]}')
 
           COMMAND_ID=$(aws ssm send-command \
@@ -92,7 +166,7 @@ jobs:
 
           echo "SSM Command ID: $COMMAND_ID"
 
-          for attempt in $(seq 1 60); do
+          for attempt in $(seq 1 90); do
             STATUS=$(aws ssm get-command-invocation \
               --command-id "$COMMAND_ID" \
               --instance-id "$INSTANCE_ID" \
