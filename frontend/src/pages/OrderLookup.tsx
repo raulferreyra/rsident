@@ -1,5 +1,8 @@
+import type {
+    FormEvent
+} from 'react';
+
 import {
-    FormEvent,
     useState,
 } from 'react';
 
