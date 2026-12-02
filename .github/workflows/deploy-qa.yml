@@ -103,22 +103,55 @@ jobs:
             exit 1
           fi
 
-          ENV_NAMES=(
-            AWS_REGION CORS_ALLOWED_ORIGINS FIREBASE_PROJECT_ID
-            GIN_MODE ORDER_NOTIFICATION_EMAIL PORT SES_FROM_EMAIL
-            SMTP_FROM SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASSWORD
-            SQS_ORDER_NOTIFICATIONS_URL
-            VITE_API_URL VITE_BACKEND_URL VITE_FIREBASE_API_KEY
-            VITE_FIREBASE_APP_ID VITE_FIREBASE_AUTH_DOMAIN
-            VITE_FIREBASE_MESSAGING_SENDER_ID VITE_FIREBASE_PROJECT_ID
-            VITE_FIREBASE_STORAGE_BUCKET
-          )
+          ENV_JSON=$(jq -n \
+            --arg AWS_REGION "$AWS_REGION" \
+            --arg CORS_ALLOWED_ORIGINS "$CORS_ALLOWED_ORIGINS" \
+            --arg FIREBASE_PROJECT_ID "$FIREBASE_PROJECT_ID" \
+            --arg GIN_MODE "$GIN_MODE" \
+            --arg ORDER_NOTIFICATION_EMAIL "$ORDER_NOTIFICATION_EMAIL" \
+            --arg PORT "$PORT" \
+            --arg SES_FROM_EMAIL "$SES_FROM_EMAIL" \
+            --arg SMTP_FROM "$SMTP_FROM" \
+            --arg SMTP_HOST "$SMTP_HOST" \
+            --arg SMTP_PORT "$SMTP_PORT" \
+            --arg SMTP_USER "$SMTP_USER" \
+            --arg SMTP_PASSWORD "$SMTP_PASSWORD" \
+            --arg SQS_ORDER_NOTIFICATIONS_URL "$SQS_ORDER_NOTIFICATIONS_URL" \
+            --arg VITE_API_URL "$VITE_API_URL" \
+            --arg VITE_BACKEND_URL "$VITE_BACKEND_URL" \
+            --arg VITE_FIREBASE_API_KEY "$VITE_FIREBASE_API_KEY" \
+            --arg VITE_FIREBASE_APP_ID "$VITE_FIREBASE_APP_ID" \
+            --arg VITE_FIREBASE_AUTH_DOMAIN "$VITE_FIREBASE_AUTH_DOMAIN" \
+            --arg VITE_FIREBASE_MESSAGING_SENDER_ID "$VITE_FIREBASE_MESSAGING_SENDER_ID" \
+            --arg VITE_FIREBASE_PROJECT_ID "$VITE_FIREBASE_PROJECT_ID" \
+            --arg VITE_FIREBASE_STORAGE_BUCKET "$VITE_FIREBASE_STORAGE_BUCKET" \
+            '{
+              AWS_REGION: $AWS_REGION,
+              CORS_ALLOWED_ORIGINS: $CORS_ALLOWED_ORIGINS,
+              FIREBASE_PROJECT_ID: $FIREBASE_PROJECT_ID,
+              GIN_MODE: $GIN_MODE,
+              ORDER_NOTIFICATION_EMAIL: $ORDER_NOTIFICATION_EMAIL,
+              PORT: $PORT,
+              SES_FROM_EMAIL: $SES_FROM_EMAIL,
+              SMTP_FROM: $SMTP_FROM,
+              SMTP_HOST: $SMTP_HOST,
+              SMTP_PORT: $SMTP_PORT,
+              SMTP_USER: $SMTP_USER,
+              SMTP_PASSWORD: $SMTP_PASSWORD,
+              SQS_ORDER_NOTIFICATIONS_URL: $SQS_ORDER_NOTIFICATIONS_URL,
+              VITE_API_URL: $VITE_API_URL,
+              VITE_BACKEND_URL: $VITE_BACKEND_URL,
+              VITE_FIREBASE_API_KEY: $VITE_FIREBASE_API_KEY,
+              VITE_FIREBASE_APP_ID: $VITE_FIREBASE_APP_ID,
+              VITE_FIREBASE_AUTH_DOMAIN: $VITE_FIREBASE_AUTH_DOMAIN,
+              VITE_FIREBASE_MESSAGING_SENDER_ID: $VITE_FIREBASE_MESSAGING_SENDER_ID,
+              VITE_FIREBASE_PROJECT_ID: $VITE_FIREBASE_PROJECT_ID,
+              VITE_FIREBASE_STORAGE_BUCKET: $VITE_FIREBASE_STORAGE_BUCKET
+            }')
 
-          ENV_JSON=$(jq -n '[]')
-          for name in "${ENV_NAMES[@]}"; do
-            ENV_JSON=$(jq --arg name "$name" --arg value "${!name}" \
-              '. + [{name: $name, value: $value}]' <<< "$ENV_JSON")
-          done
+          EXPORTS=$(jq -r \
+            'to_entries[] | "export \(.key)=\(.value | @sh)"' \
+            <<< "$ENV_JSON")
 
           COMMANDS=$(cat <<'SCRIPT'
           set -Eeuo pipefail
@@ -130,29 +163,39 @@ jobs:
           sudo -u deploy git -C "$APP_DIR" reset --hard origin/dev
 
           cd "$APP_DIR"
-
-          echo "Preparing deployment environment..."
-          ENV_FILE=$(mktemp)
-          trap 'rm -f "$ENV_FILE"' EXIT
-          chmod 600 "$ENV_FILE"
-
           SCRIPT
           )
 
-          REMOTE_SCRIPT=$(jq -n \
-            --arg script "$COMMANDS" \
-            --argjson env "$ENV_JSON" \
-            '$script + "\n" + ($env | map("export " + .name + "=" + (.value | @sh)) | join("\n")) + "\n" +
-            "docker compose --env-file /dev/stdin -f docker-compose.qa.yml up -d --build --remove-orphans\n" +
-            "echo \"Checking frontend...\"\n" +
-            "for attempt in $(seq 1 30); do\n" +
-            "  if curl -fsS http://127.0.0.1:8081/ >/dev/null; then echo \"QA frontend is responding.\"; exit 0; fi\n" +
-            "  sleep 5\n" +
-            "done\n" +
-            "docker compose -f docker-compose.qa.yml ps\n" +
-            "exit 1"')
+          COMMANDS+=$'\n'"$EXPORTS"$'\n'
 
-          PARAMETERS=$(jq -nc --arg command "$REMOTE_SCRIPT" \
+          COMMANDS+=$(cat <<'SCRIPT'
+
+          echo "Building and starting QA containers..."
+
+          docker compose \
+            -f docker-compose.qa.yml \
+            up -d --build --remove-orphans
+
+          echo "Checking frontend..."
+
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8081/ >/dev/null; then
+              echo "QA frontend is responding."
+              docker compose -f docker-compose.qa.yml ps
+              exit 0
+            fi
+
+            sleep 5
+          done
+
+          echo "QA frontend health check failed."
+          docker compose -f docker-compose.qa.yml ps
+          exit 1
+          SCRIPT
+          )
+
+          PARAMETERS=$(jq -nc \
+            --arg command "$COMMANDS" \
             '{commands: [$command]}')
 
           COMMAND_ID=$(aws ssm send-command \
