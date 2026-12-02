@@ -110,7 +110,12 @@ func main() {
 			c.Status(http.StatusNotFound)
 			return
 		}
-		c.File(filepath.Join("uploads", relative))
+		uploadsDir := strings.TrimSpace(os.Getenv("UPLOADS_DIR"))
+
+		if uploadsDir == "" {
+			uploadsDir = "uploads"
+		}
+		c.File(filepath.Join(uploadsDir, relative))
 	})
 
 	catalogService := services.NewCatalogService(

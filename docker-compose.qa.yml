@@ -17,6 +17,7 @@ services:
       SMTP_PORT: ${SMTP_PORT}
       SMTP_USER: ${SMTP_USER}
       SMTP_PASSWORD: ${SMTP_PASSWORD}
+      UPLOADS_DIR: ${UPLOADS_DIR}
       SQS_ORDER_NOTIFICATIONS_URL: ${SQS_ORDER_NOTIFICATIONS_URL}
       GOOGLE_APPLICATION_CREDENTIALS: /app/credentials/firebase-service-account.json
     volumes:
