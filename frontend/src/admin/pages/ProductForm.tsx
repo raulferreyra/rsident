@@ -24,6 +24,7 @@ interface ProductColor {
     name: string;
     imageUrl: string;
     images: ProductImage[];
+    default?: boolean;
 }
 
 interface ProductVariant {
@@ -614,10 +615,9 @@ export default function ProductForm() {
                     (color) => ({
                         id: color.id,
                         name: color.name,
-                        imageUrl:
-                            color.imageUrl,
-                        images:
-                            color.images ?? [],
+                        imageUrl: color.imageUrl,
+                        images: color.images ?? [],
+                        default: Boolean(color.default),
                     }),
                 );
 
@@ -706,8 +706,8 @@ export default function ProductForm() {
                     id: color.id,
                     name: color.name,
                     imageUrl: imageURL,
-                    images:
-                        color.images ?? [],
+                    images: color.images ?? [],
+                    default: Boolean(color.default),
                 });
             }
 

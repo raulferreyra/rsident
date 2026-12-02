@@ -1,8 +1,4 @@
 import { useEffect, useState } from 'react';
-import { signOut } from 'firebase/auth';
-import { useNavigate } from 'react-router-dom';
-
-import { auth } from '../../config/firebase';
 import { api } from '../../api/client';
 
 import './Dashboard.css';
@@ -13,8 +9,6 @@ interface DashboardResponse {
 }
 
 export default function Dashboard() {
-    const navigate = useNavigate();
-
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [backendMessage, setBackendMessage] = useState('');
@@ -41,12 +35,6 @@ export default function Dashboard() {
 
         loadDashboard();
     }, []);
-
-    const handleLogout = async () => {
-        await signOut(auth);
-
-        navigate('/admin/login');
-    };
 
     return (
         <main className="admin-dashboard">

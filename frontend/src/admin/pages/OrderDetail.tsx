@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
     Link,
-    useNavigate,
     useParams,
 } from 'react-router-dom';
 
@@ -38,7 +37,6 @@ const statusLabels: Record<string, string> = {
 
 export default function OrderDetail() {
     const { id } = useParams();
-    const navigate = useNavigate();
 
     const [order, setOrder] =
         useState<Order | null>(null);
