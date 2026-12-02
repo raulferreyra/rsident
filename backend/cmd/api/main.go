@@ -15,6 +15,7 @@ import (
 
 	"github.com/raulferreyra/rsident/backend/internal/config"
 	"github.com/raulferreyra/rsident/backend/internal/logging"
+	"github.com/raulferreyra/rsident/backend/internal/queue"
 	"github.com/raulferreyra/rsident/backend/internal/routes"
 	"github.com/raulferreyra/rsident/backend/internal/services"
 )
@@ -131,10 +132,13 @@ func main() {
 
 	mailer := services.NewMailerFromEnv()
 
-	orderService := services.NewOrderService(
-		firebase.Firestore,
-		mailer,
-	)
+	orderService := services.NewOrderService(firebase.Firestore, mailer)
+
+	sqsQueue, err := queue.NewSQS(ctx)
+	if err != nil {
+		log.Fatalf("No se pudo inicializar SQS: %v", err)
+	}
+	orderService.SetNotificationPublisher(sqsQueue)
 
 	homeService := services.NewHomeService(firebase.Firestore)
 

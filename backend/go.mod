@@ -3,6 +3,9 @@ module github.com/raulferreyra/rsident/backend
 go 1.25.1
 
 require (
+	github.com/aws/aws-sdk-go-v2 v1.36.3
+	github.com/aws/aws-sdk-go-v2/config v1.29.9
+	github.com/aws/aws-sdk-go-v2/service/sqs v1.38.2
 	cloud.google.com/go/firestore v1.25.0
 	firebase.google.com/go v3.13.0+incompatible
 	github.com/gin-contrib/cors v1.7.8
