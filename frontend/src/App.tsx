@@ -36,7 +36,6 @@ import {
 } from './api/client';
 
 // Admin pages
-import AdminNavbar from './admin/components/AdminNavbar';
 import ProtectedRoute from './admin/components/ProtectedRoute';
 import Login from './admin/pages/Login';
 import Dashboard from './admin/pages/Dashboard';
@@ -161,7 +160,7 @@ function AdminRoutes() {
           path="/admin/dashboard"
           element={<Dashboard />}
         />
-        
+
         <Route
           path="/admin/home"
           element={<HomeAdmin />}
