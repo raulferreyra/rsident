@@ -93,15 +93,28 @@ export default function Checkout() {
                 if (!departmentResponse.ok || !provinceResponse.ok || !districtResponse.ok) {
                     throw new Error('No se pudo cargar la base de datos UBIGEO.');
                 }
-                const [departmentData, provinceData, districtData] = await Promise.all([
-                    departmentResponse.json() as Promise<UbigeoDepartment[]>,
-                    provinceResponse.json() as Promise<UbigeoProvince[]>,
-                    districtResponse.json() as Promise<UbigeoDistrict[]>,
+                const [departmentResponseData, provinceResponseData, districtResponseData] = await Promise.all([
+                    departmentResponse.json() as Promise<{ ubigeo_departamentos: UbigeoDepartment[] }>,
+                    provinceResponse.json() as Promise<{ ubigeo_provincias: UbigeoProvince[] }>,
+                    districtResponse.json() as Promise<{ ubigeo_distritos: UbigeoDistrict[] }>,
                 ]);
+
+                const departmentData = departmentResponseData.ubigeo_departamentos;
+                const provinceData = provinceResponseData.ubigeo_provincias;
+                const districtData = districtResponseData.ubigeo_distritos;
+
+                if (!Array.isArray(departmentData) || !Array.isArray(provinceData) || !Array.isArray(districtData)) {
+                    throw new Error('La estructura de los datos UBIGEO no es válida.');
+                }
+
                 setDepartments(departmentData);
                 setProvinces(provinceData);
                 setDistricts(districtData);
-                const lima = departmentData.find((item) => item.departamento.toLocaleLowerCase('es-PE') === 'lima');
+
+                const lima = departmentData.find(
+                    (item) => item.departamento.toLocaleLowerCase('es-PE') === 'lima',
+                );
+
                 if (lima) setDepartmentId(String(lima.id));
             } catch (loadError) {
                 if (loadError instanceof DOMException && loadError.name === 'AbortError') return;
