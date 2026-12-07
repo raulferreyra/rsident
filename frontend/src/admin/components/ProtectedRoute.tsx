@@ -4,6 +4,7 @@ import { useAuthState } from 'react-firebase-hooks/auth';
 
 import { auth } from '../../config/firebase';
 import { api } from '../../api/client';
+import AdminNavbar from './AdminNavbar';
 
 export default function ProtectedRoute() {
     const [user, loading] = useAuthState(auth);
@@ -70,5 +71,10 @@ export default function ProtectedRoute() {
         );
     }
 
-    return <Outlet />;
+    return (
+        <>
+            <AdminNavbar />
+            <Outlet />
+        </>
+    );
 }

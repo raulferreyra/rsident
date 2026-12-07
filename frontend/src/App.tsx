@@ -211,27 +211,23 @@ function AdminRoutes() {
           path="/admin/products/:id/edit"
           element={<ProductForm />}
         />
+
+        <Route
+          path="/admin/orders"
+          element={<Orders />}
+        />
+
+        <Route
+          path="/admin/orders/:id"
+          element={<OrderDetail />}
+        />
+
+        <Route
+          path="/admin/*"
+          element={<NotFound />}
+        />
       </Route>
-
-      <Route
-        path="/admin/orders"
-        element={<Orders />}
-      />
-
-      <Route
-        path="/admin/orders/:id"
-        element={<OrderDetail />}
-      />
     </Routes>
-  );
-}
-
-function AdminLayout() {
-  return (
-    <>
-      <AdminNavbar />
-      <AdminRoutes />
-    </>
   );
 }
 
@@ -288,7 +284,7 @@ function AppContent() {
       return <AdminRoutes />;
     }
 
-    return <AdminLayout />;
+    return <AdminRoutes />;
   }
 
   return <PublicLayout />;

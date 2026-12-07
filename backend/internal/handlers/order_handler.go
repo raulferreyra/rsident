@@ -19,6 +19,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
+	"github.com/raulferreyra/rsident/backend/internal/config"
 	"github.com/raulferreyra/rsident/backend/internal/models"
 	"github.com/raulferreyra/rsident/backend/internal/services"
 )
@@ -405,7 +406,7 @@ func (h *OrderHandler) PaymentProof(c *gin.Context) {
 	// Compatibilidad con pedidos previos que guardaron el archivo bajo uploads/.
 	paths := []string{
 		filepath.Join("private", "payment-proofs", filename),
-		filepath.Join("uploads", "payment-proofs", filename),
+		filepath.Join(config.UploadsDir(), "payment-proofs", filename),
 	}
 	for _, filePath := range paths {
 		if info, statErr := os.Stat(filePath); statErr == nil && !info.IsDir() {

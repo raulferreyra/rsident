@@ -7,6 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/raulferreyra/rsident/backend/internal/config"
 )
 
 func UploadProductImage(c *gin.Context) {
@@ -28,7 +29,7 @@ func UploadProductImage(c *gin.Context) {
 		return
 	}
 	filename := uuid.NewString() + ext
-	uploadDir := filepath.Join("uploads", "products", productID)
+	uploadDir := filepath.Join(config.UploadsDir(), "products", productID)
 	if err := os.MkdirAll(uploadDir, 0750); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "No se pudo crear la carpeta de imágenes"})
 		return
