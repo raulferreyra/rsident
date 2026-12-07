@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/raulferreyra/rsident/backend/internal/config"
 	"github.com/raulferreyra/rsident/backend/internal/models"
 	"github.com/raulferreyra/rsident/backend/internal/services"
 )
@@ -55,7 +56,7 @@ func (h *HomeHandler) UploadMedia(c *gin.Context) {
 		return
 	}
 	name := uuid.NewString() + ext
-	dir := filepath.Join("uploads", "home")
+	dir := filepath.Join(config.UploadsDir(), "home")
 	if err := os.MkdirAll(dir, 0750); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "No se pudo crear la carpeta de medios"})
 		return

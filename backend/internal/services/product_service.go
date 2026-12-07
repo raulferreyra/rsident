@@ -11,6 +11,7 @@ import (
 
 	"cloud.google.com/go/firestore"
 
+	"github.com/raulferreyra/rsident/backend/internal/config"
 	"github.com/raulferreyra/rsident/backend/internal/logging"
 	"github.com/raulferreyra/rsident/backend/internal/models"
 )
@@ -225,7 +226,7 @@ func (s *ProductService) Delete(
 	if _, err := s.db.Collection("products").Doc(id).Delete(ctx); err != nil {
 		return err
 	}
-	if err := os.RemoveAll(filepath.Join("uploads", "products", filepath.Clean(id))); err != nil {
+	if err := os.RemoveAll(filepath.Join(config.UploadsDir(), "products", filepath.Clean(id))); err != nil {
 		logging.Error.Printf("No se pudo eliminar carpeta de imágenes del producto %s: %v", id, err)
 		return fmt.Errorf("producto eliminado, pero no se pudieron eliminar sus imágenes: %w", err)
 	}
@@ -261,5 +262,5 @@ func removeProductAsset(productID, url string) error {
 	if name == "" || filepath.Base(name) != name || name == "." || name == ".." {
 		return fmt.Errorf("ruta de imagen no válida")
 	}
-	return os.Remove(filepath.Join("uploads", "products", productID, name))
+	return os.Remove(filepath.Join(config.UploadsDir(), "products", productID, name))
 }

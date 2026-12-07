@@ -84,7 +84,7 @@ func Setup(
 	admin.POST("/home/media", homeHandler.UploadMedia)
 	admin.GET(
 		"/dashboard",
-		handlers.Dashboard,
+		handlers.Dashboard(productService, orderService),
 	)
 	admin.GET(
 		"/catalog/:collection",
