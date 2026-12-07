@@ -8,6 +8,7 @@ services:
 
     environment:
       GOOGLE_APPLICATION_CREDENTIALS: /app/credentials/firebase-service-account.json
+      UPLOADS_DIR: ${UPLOADS_DIR:-/app/uploads}
 
     ports:
       - "8080:8080"
