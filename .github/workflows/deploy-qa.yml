@@ -50,6 +50,7 @@ jobs:
           SMTP_PORT: ${{ vars.SMTP_PORT }}
           SMTP_USER: ${{ vars.SMTP_USER }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          UPLOADS_DIR: ${{ vars.UPLOADS_DIR }}
           SQS_ORDER_NOTIFICATIONS_URL: ${{ vars.SQS_ORDER_NOTIFICATIONS_URL }}
           VITE_API_URL: ${{ vars.VITE_API_URL }}
           VITE_BACKEND_URL: ${{ vars.VITE_BACKEND_URL }}
@@ -80,6 +81,7 @@ jobs:
             SMTP_HOST
             SMTP_PORT
             SMTP_USER
+            UPLOADS_DIR
             SQS_ORDER_NOTIFICATIONS_URL
             VITE_API_URL
             VITE_BACKEND_URL
@@ -116,6 +118,7 @@ jobs:
             --arg SMTP_PORT "$SMTP_PORT" \
             --arg SMTP_USER "$SMTP_USER" \
             --arg SMTP_PASSWORD "$SMTP_PASSWORD" \
+            --arg UPLOADS_DIR "$UPLOADS_DIR" \
             --arg SQS_ORDER_NOTIFICATIONS_URL "$SQS_ORDER_NOTIFICATIONS_URL" \
             --arg VITE_API_URL "$VITE_API_URL" \
             --arg VITE_BACKEND_URL "$VITE_BACKEND_URL" \
@@ -138,6 +141,7 @@ jobs:
               SMTP_PORT: $SMTP_PORT,
               SMTP_USER: $SMTP_USER,
               SMTP_PASSWORD: $SMTP_PASSWORD,
+              UPLOADS_DIR: $UPLOADS_DIR,
               SQS_ORDER_NOTIFICATIONS_URL: $SQS_ORDER_NOTIFICATIONS_URL,
               VITE_API_URL: $VITE_API_URL,
               VITE_BACKEND_URL: $VITE_BACKEND_URL,
